@@ -1,0 +1,64 @@
+schemaVersion: "1"
+kind: mixin
+name: flutter-android-sdk
+description: Инструментарий для разработки на Flutter с настроенным Android SDK
+
+environment:
+  variables:
+    OPENJDK_VERSION: "21"
+    FLUTTER_COMMIT: "stable"
+    ANDROID_SDK_TOOLS_VERSION: "15859902"
+    ANDROID_PLATFORM_VERSION: "android-36"
+    BUILD_TOOLS_VERSION: "28.0.3"
+    ANDROID_HOME: "/opt/android-sdk"
+    PATH: "/opt/flutter/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+commands:
+  install:
+    - description: install-system-deps
+      user: root
+      command: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          openjdk-${OPENJDK_VERSION}-jdk-headless \
+          wget unzip git
+        apt-get clean
+        rm -rf /var/lib/apt/lists/*
+
+    - description: install-android-sdk
+      user: root
+      command: |
+        mkdir -p ${ANDROID_HOME}/cmdline-tools
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_SDK_TOOLS_VERSION}_latest.zip -O /tmp/cmdline-tools.zip
+        unzip -q /tmp/cmdline-tools.zip -d /tmp
+        mv /tmp/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest
+        rm /tmp/cmdline-tools.zip
+        
+        yes | sdkmanager --licenses
+        sdkmanager "platform-tools" "platforms;${ANDROID_PLATFORM_VERSION}" "build-tools;${BUILD_TOOLS_VERSION}"
+
+    - description: install-flutter
+      user: root
+      command: |
+        git clone https://github.com/flutter/flutter.git -b ${FLUTTER_COMMIT} --depth=1 /opt/flutter
+        chown -R agent:agent /opt/flutter
+        chown -R agent:agent ${ANDROID_HOME}
+
+    - description: configure-flutter
+      user: agent
+      command: |
+        git config --global --add safe.directory /opt/flutter
+        echo 'source <(flutter bash-completion)' >> ~/.bashrc
+        flutter config --android-sdk ${ANDROID_HOME}
+        flutter config --no-enable-web
+        flutter config --no-enable-linux-desktop
+        flutter config --no-analytics
+        flutter precache
+
+network:
+  allowedDomains:
+    - dl.google.com         # Для загрузки Android SDK
+    - github.com            # Для клонирования Flutter
+    - objects.githubusercontent.com # Бинарники внутри релизов GitHub
+    - storage.googleapis.com # Хранилище Google (скачивается flutter precache)
+    - maven.google.com      # Зависимости Android

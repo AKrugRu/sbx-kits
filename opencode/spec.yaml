@@ -1,0 +1,15 @@
+schemaVersion: "1"
+kind: mixin
+name: opencode-latest
+description: Установка opencode агента последней версии
+
+commands:
+  install:
+    - description: install-opencode
+      user: agent
+      command: curl -fsSL https://opencode.ai/install | bash
+
+network:
+  allowedDomains:
+    - opencode.ai
+    - models.opencode.ai
