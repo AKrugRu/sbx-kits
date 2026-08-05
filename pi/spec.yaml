@@ -1,0 +1,14 @@
+schemaVersion: "1"
+kind: mixin
+name: pi-latest
+description: Установка pi агента последней версии
+
+commands:
+  install:
+    - description: install-pi
+      user: agent
+      command: curl -fsSL https://pi.dev/install.sh | sh
+
+network:
+  allowedDomains:
+    - pi.dev

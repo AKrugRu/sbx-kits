@@ -1,0 +1,14 @@
+schemaVersion: "1"
+kind: mixin
+name: oh-my-pi-latest
+description: Установка oh-my-pi агента последней версии
+
+commands:
+  install:
+    - description: install-oh-my-pi
+      user: agent
+      command: curl -fsSL https://omp.sh/install | sh
+
+network:
+  allowedDomains:
+    - omp.sh
