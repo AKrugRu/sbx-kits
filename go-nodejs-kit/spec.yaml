@@ -1,0 +1,107 @@
+schemaVersion: "2"
+kind: mixin
+name: go-react-kit
+displayName: Shell dev-toolchain (Go + Node.js)
+description: >-
+  Layered onto a Docker Sandbox shell base (docker/sandbox-templates:shell).
+  Installs a pinned Go 1.26.6 and Node.js 24 LTS toolchain (matching this
+  project's .devcontainer), wires PATH for the agent user, and adds a short
+  agent memory block describing the sandbox.
+version: "1.1.0"
+licenses:
+  - MIT
+
+environment:
+  variables:
+    # Versions the install/startup scripts read. Kept here so a bump is a
+    # single edit.
+    GOLANG_VERSION: "1.26.6"
+    NODE_VERSION: "24.19.0"
+
+permissions:
+  network:
+    allow:
+      # Go toolchain tarballs (go.dev/dl redirects to dl.google.com/go/...)
+      - go.dev
+      - dl.google.com
+      # Node.js binary tarballs
+      - nodejs.org
+      # github.com + redirect targets (only if any step pulls from GitHub;
+      # kept for safety when the base template or npm needs it)
+      - github.com
+      - objects.githubusercontent.com
+
+setup:
+  install:
+    # --- Go 1.26.6 (pinned) ---
+    - command: |
+        set -euo pipefail
+        if [ -x /usr/local/go/bin/go ] && [ -f /usr/local/go/VERSION ] && go version >/dev/null 2>&1; then
+          echo "go already installed: $(/usr/local/go/bin/go version)"; exit 0
+        fi
+        GO_VERSION=${GOLANG_VERSION:-1.26.6}
+        case "$(uname -m)" in
+          x86_64|amd64) TARBALL="go${GO_VERSION}.linux-amd64.tar.gz" ;;
+          aarch64|arm64) TARBALL="go${GO_VERSION}.linux-arm64.tar.gz" ;;
+          *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+        esac
+        URL="https://go.dev/dl/${TARBALL}"
+        curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/go.tgz "$URL"
+        rm -rf /usr/local/go
+        tar -C /usr/local -xzf /tmp/go.tgz
+        rm -f /tmp/go.tgz
+        /usr/local/go/bin/go version
+      user: "0"
+      description: "Install Go 1.26.6 toolchain into /usr/local/go"
+
+    # --- Node.js 24 LTS (pinned) ---
+    - command: |
+        set -euo pipefail
+        if [ -x /usr/local/node/bin/node ] && node --version >/dev/null 2>&1; then
+          echo "node already installed: $(/usr/local/node/bin/node --version)"; exit 0
+        fi
+        NODE_VERSION=${NODE_VERSION:-24.19.0}
+        case "$(uname -m)" in
+          x86_64|amd64) TARBALL="node-v${NODE_VERSION}-linux-x64.tar.gz" ;;
+          aarch64|arm64) TARBALL="node-v${NODE_VERSION}-linux-arm64.tar.gz" ;;
+          *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
+        esac
+        URL="https://nodejs.org/dist/v${NODE_VERSION}/${TARBALL}"
+        curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/node.tar.gz "$URL"
+        tar -C /usr/local -xzf /tmp/node.tar.gz
+        rm -f /tmp/node.tar.gz
+        ln -sfn /usr/local/node-v${NODE_VERSION}-linux-* /usr/local/node
+        ln -sf /usr/local/node/bin/node /usr/local/bin/node
+        ln -sf /usr/local/node/bin/npm /usr/local/bin/npm
+        ln -sf /usr/local/node/bin/npx /usr/local/bin/npx
+        node --version && npm --version
+      user: "0"
+      description: "Install Node.js 24.19.0 LTS into /usr/local/node"
+
+  startup:
+    # Re-assert the toolchain on PATH for every start (idempotent).
+    - command:
+        - sh
+        - -c
+        - 'grep -qF "GOLANG_VERSION" /etc/profile.d/sbx-toolchain.sh 2>/dev/null || printf ''export PATH="/usr/local/go/bin:/usr/local/node/bin:$PATH"\nexport GOROOT=/usr/local/go\n'' > /etc/profile.d/sbx-toolchain.sh'
+      user: "0"
+      description: "Ensure Go/Node PATH is exported on every start"
+    - command:
+        - sh
+        - -c
+        - 'mkdir -p /home/agent/.local/bin && [ -e /home/agent/.local/bin/node ] || ln -sf /usr/local/bin/node /home/agent/.local/bin/node'
+      user: "1000"
+      description: "Ensure the agent user can reach node/npm on PATH"
+
+agentInstructions:
+  content: |
+    ## Sandbox environment
+
+    You are running inside an isolated Docker Sandbox (microVM). The project
+    workspace is mounted at its absolute host path. `sudo` does not require a password
+    — use it only to install system packages.
+
+    This kit installs a pinned toolchain matching the repo's .devcontainer:
+
+    - Go 1.26.6 at `/usr/local/go/bin/go`
+    - Node.js 24 LTS at `/usr/local/node/bin/node` (npm/npx alongside)
