@@ -7,9 +7,10 @@ commands:
   install:
     - description: install-opencode
       user: agent
-      command: curl -fsSL https://opencode.ai/install | bash
+      command: npm i -g opencode-ai
 
 network:
   allowedDomains:
     - opencode.ai
     - models.opencode.ai
+    - registry.npmjs.org
