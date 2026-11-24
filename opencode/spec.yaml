@@ -7,7 +7,7 @@ commands:
   install:
     - description: install-opencode
       user: agent
-      command: npm i -g opencode-ai
+      command: npm i -g @opencode/cli
 
 network:
   allowedDomains:
